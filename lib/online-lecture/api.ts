@@ -1,5 +1,7 @@
-import { supabase } from "./supabase";
+import axios from "axios";
+import axiosInstance from "@/lib/api/axiosInstance";
 import type {
+  AdminReservation,
   DomainErrorCode,
   Lecture,
   LectureAccount,
@@ -13,8 +15,8 @@ interface BootstrapResponse {
 }
 
 /**
- * RPC가 RAISE EXCEPTION으로 던진 도메인 코드를 뽑아낸다.
- * Postgres 예외는 PostgREST를 거치면서 message 안에 코드 문자열로 실려온다.
+ * 백엔드가 응답 본문(문자열)에 담아 보내는 도메인 코드.
+ * Supabase RPC 시절과 같은 이름을 쓴다.
  */
 const DOMAIN_CODES: DomainErrorCode[] = [
   "NOT_A_MEMBER",
@@ -41,25 +43,22 @@ export class ApiError extends Error {
   }
 }
 
-function toApiError(error: { message?: string } | null): ApiError {
-  const message = error?.message ?? "알 수 없는 오류";
-  const code = DOMAIN_CODES.find((c) => message.includes(c)) ?? null;
-  return new ApiError(message, code);
+function toApiError(error: unknown): ApiError {
+  if (axios.isAxiosError(error)) {
+    const data = error.response?.data;
+    const message = typeof data === "string" && data ? data : error.message;
+    const code = DOMAIN_CODES.find((c) => message.includes(c)) ?? null;
+    return new ApiError(message, code);
+  }
+  return new ApiError(error instanceof Error ? error.message : "알 수 없는 오류", null);
 }
 
-async function request<T>(body: Record<string, unknown>): Promise<T> {
-  const response = await fetch("/api/online-lecture", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const result = (await response.json().catch(() => ({}))) as {
-    data?: T;
-    error?: string;
-  };
-
-  if (!response.ok) throw toApiError({ message: result.error });
-  return result.data as T;
+async function call<T>(send: () => Promise<{ data: T }>): Promise<T> {
+  try {
+    return (await send()).data;
+  } catch (error) {
+    throw toApiError(error);
+  }
 }
 
 /** 도메인 에러 코드를 사용자에게 보여줄 문구로 */
@@ -98,46 +97,64 @@ export function messageFor(err: unknown, fallback = "요청을 처리하지 못�
 }
 
 export async function bootstrap(): Promise<BootstrapResponse> {
-  return request<BootstrapResponse>({ action: "bootstrap" });
+  return call(() => axiosInstance.get<BootstrapResponse>("/online-lectures/bootstrap"));
 }
 
 /** 특정 강의/날짜에 이미 찬 시간들. */
 export async function getReservedSlots(lecture: string, date: string): Promise<string[]> {
-  const { data, error } = await supabase.rpc("get_reserved_slots", {
-    p_lecture: lecture,
-    p_date: date,
-  });
-  if (error) throw toApiError(error);
-  return ((data ?? []) as { res_time: string }[]).map((r) => r.res_time);
+  return call(() =>
+    axiosInstance.get<string[]>("/online-lectures/reserved-slots", {
+      params: { lecture, date },
+    }),
+  );
 }
 
 export async function getMyReservations(): Promise<Reservation[]> {
-  return request<Reservation[]>({ action: "my-reservations" });
+  return call(() => axiosInstance.get<Reservation[]>("/online-lectures/reservations/me"));
 }
 
+/** 계정이 없거나 그날 예약하지 않았으면 서버가 204를 보내고, 여기서는 null을 돌려준다. */
 export async function getLectureAccount(
   lecture: string,
   date: string,
 ): Promise<LectureAccount | null> {
-  return request<LectureAccount | null>({
-    action: "lecture-account",
-    lecture,
-    date,
-  });
+  const account = await call(() =>
+    axiosInstance.get<LectureAccount | "">("/online-lectures/account", {
+      params: { lecture, date },
+    }),
+  );
+  return account || null;
 }
 
 export async function saveReservationCart(
   items: ReservationCartItem[],
 ): Promise<void> {
-  await request<null>({
-    action: "save-cart",
-    items,
-  });
+  await call(() =>
+    axiosInstance.put("/online-lectures/reservations/cart", {
+      items: items.map(({ lecture, date, times }) => ({ lecture, date, times })),
+    }),
+  );
 }
 
 /** 삭제된 행 수를 반환한다. 0이면 아무것도 지워지지 않은 것. */
 export async function cancelReservations(
   ids: number[],
 ): Promise<number> {
-  return request<number>({ action: "cancel", ids });
+  return call(() => axiosInstance.post<number>("/online-lectures/reservations/cancel", { ids }));
+}
+
+/** 운영진: 특정 날짜의 전체 예약 */
+export async function getAdminReservations(date: string): Promise<AdminReservation[]> {
+  return call(() =>
+    axiosInstance.get<AdminReservation[]>("/online-lectures/admin/reservations", {
+      params: { date },
+    }),
+  );
+}
+
+/** 운영진: 오늘 이후의 전체 예약 */
+export async function getAdminReservationSummary(): Promise<AdminReservation[]> {
+  return call(() =>
+    axiosInstance.get<AdminReservation[]>("/online-lectures/admin/reservations/summary"),
+  );
 }

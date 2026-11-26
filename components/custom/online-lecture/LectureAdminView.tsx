@@ -11,21 +11,13 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { getAdminReservations, getAdminReservationSummary } from "@/lib/online-lecture/api";
+import type { AdminReservation } from "@/lib/online-lecture/types";
 
-interface AdminReservation {
-  id: number;
-  res_time: string;
-  lecture: string;
-  student_id: number;
-  user_name: string;
-}
-
-interface AllAdminReservation extends AdminReservation {
-  res_date: string;
-}
+type AllAdminReservation = AdminReservation;
 
 interface MemberSummary {
-  student_id: number;
+  student_id: string;
   user_name: string;
   primaryLecture: string;
   lectureExtraCount: number;
@@ -50,7 +42,7 @@ function timeRangeLabel(time: string): string {
 }
 
 function summarizeByMember(rows: AllAdminReservation[]): MemberSummary[] {
-  const byStudent = new Map<number, AllAdminReservation[]>();
+  const byStudent = new Map<string, AllAdminReservation[]>();
   for (const r of rows) {
     const list = byStudent.get(r.student_id) ?? [];
     list.push(r);
@@ -117,17 +109,15 @@ export default function LectureAdminView({ tabs }: { tabs?: ReactNode }) {
   const [memberSummaries, setMemberSummaries] = useState<MemberSummary[]>([]);
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [summaryError, setSummaryError] = useState<string | null>(null);
-  const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null);
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [membersPage, setMembersPage] = useState(1);
 
   useEffect(() => {
     let cancelled = false;
 
-    fetch(`/api/admin/lecture-reservations?date=${selectedDate}`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error();
-        const body = await res.json();
-        if (!cancelled) setReservations(body.reservations ?? []);
+    getAdminReservations(selectedDate)
+      .then((rows) => {
+        if (!cancelled) setReservations(rows);
       })
       .catch(() => {
         if (!cancelled) setError("예약 목록을 불러오지 못했습니다.");
@@ -144,13 +134,9 @@ export default function LectureAdminView({ tabs }: { tabs?: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
 
-    fetch("/api/admin/lecture-reservations/summary")
-      .then(async (res) => {
-        if (!res.ok) throw new Error();
-        const body = await res.json();
-        const rows: AllAdminReservation[] = (body.reservations ?? []).filter(
-          (r: AllAdminReservation) => r.res_date >= todayStr(),
-        );
+    getAdminReservationSummary()
+      .then((all) => {
+        const rows = all.filter((r) => r.res_date >= todayStr());
         if (!cancelled) {
           setAllReservations(rows);
           setMemberSummaries(summarizeByMember(rows));

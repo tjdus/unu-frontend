@@ -1,6 +1,6 @@
 export type Screen = "auth" | "main" | "detail" | "confirm" | "my";
 
-/** get_lectures_for_member RPC 반환 행 */
+/** GET /online-lectures/bootstrap 의 강의 목록 항목 */
 export interface Lecture {
   id: number;
   name: string;
@@ -8,11 +8,11 @@ export interface Lecture {
   /** 난이도. 현재 값은 초급 / 중급 (DB에서 자유 text) */
   level: string | null;
   description: string | null;
-  /** member_lectures에 권한이 있는지. false면 목록에 보이되 예약 불가(미신청). */
+  /** 예약 권한이 있는지. false면 목록에 보이되 예약 불가(미신청). */
   enrolled: boolean;
 }
 
-/** get_my_reservations RPC 반환 행 */
+/** 내 예약 한 칸 */
 export interface Reservation {
   id: number;
   lecture: string;
@@ -29,6 +29,17 @@ export interface ReservationGroup {
   res_date: string;
   times: string[];
   ids: number[];
+}
+
+/** 운영진 예약 현황의 한 칸 */
+export interface AdminReservation {
+  id: number;
+  /** "yyyy-MM-dd" */
+  res_date: string;
+  res_time: string;
+  lecture: string;
+  student_id: string;
+  user_name: string;
 }
 
 /** 예약한 강의의 인강 계정 정보 */
