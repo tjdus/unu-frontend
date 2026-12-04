@@ -169,20 +169,6 @@ export default function ApplicationLookupPage() {
                 {isLoading ? "검색 중..." : "지원서 검색"}
               </button>
             </form>
-          ) : foundApplication.status === "CANCELED" ? (
-            <section className={styles.panel} aria-labelledby="lookup-canceled">
-              <div className={styles.panelHead}>
-                <div>
-                  <span className={styles.tag}>02 · 조회 결과</span>
-                  <h2 id="lookup-canceled" className="sr-only">취소된 지원서</h2>
-                </div>
-                <Chip>취소된 지원서입니다</Chip>
-              </div>
-              {foundSummary}
-              <button type="button" className={styles.buttonOutlined} onClick={resetSearch}>
-                다시 검색
-              </button>
-            </section>
           ) : (
             <form className={styles.panel} onSubmit={handleVerify} noValidate aria-labelledby="lookup-verify">
               <div className={styles.panelHead}>

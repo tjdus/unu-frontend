@@ -10,16 +10,14 @@ import { login as loginApi } from "@/lib/api/auth";
 import { LoginRequest } from "@/lib/interfaces/auth";
 import { useAuth } from "@/lib/contexts/AuthContext";
 import { consumeSessionExpired } from "@/lib/utils/auth-session";
+import { toSafeRedirect } from "@/lib/utils/safe-redirect";
 
 const LoginForm = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("redirect");
   const expiredFromUrl = searchParams.get("reason") === "session-expired";
-  const safeRedirect =
-    redirectTo?.startsWith("/") && !redirectTo.startsWith("//")
-      ? redirectTo
-      : null;
+  const safeRedirect = toSafeRedirect(redirectTo);
   const { login } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -52,9 +50,16 @@ const LoginForm = () => {
       // 로그인이 필요해서 여기로 밀려왔다면 원래 가려던 곳으로, 아니면 홈으로
       router.push(safeRedirect || "/home");
     } catch (error: unknown) {
-      const serverMessage = (
-        error as { response?: { data?: string } }
-      )?.response?.data;
+      const response = (
+        error as { response?: { status?: number; data?: unknown } }
+      )?.response;
+      // nginx가 먼저 막으면(429) 본문이 HTML이라 그대로 보여주지 않는다.
+      if (response?.status === 429) {
+        setError("로그인 시도가 너무 많습니다. 잠시 후 다시 시도해주세요.");
+        return;
+      }
+      const serverMessage =
+        typeof response?.data === "string" ? response.data : undefined;
       setError(
         serverMessage ??
           (error instanceof Error

@@ -13,6 +13,7 @@ import {
 } from "../interfaces/auth";
 import axios from "axios";
 import axiosInstance from "./axiosInstance";
+import { setAuthCookies } from "@/lib/utils/auth-cookies";
 
 export async function login(data: LoginRequest): Promise<LoginResponse> {
   const response = await axiosInstance.post<LoginResponse>("/auth/login", data);
@@ -36,10 +37,18 @@ export async function updateMe(
   return response.data;
 }
 
+// 비밀번호를 바꾸면 서버가 다른 기기의 로그인을 모두 끊고, 이 기기용 새 토큰을 돌려준다.
+// (refresh 토큰은 응답의 HttpOnly 쿠키로 함께 교체된다.)
 export async function changePassword(
   data: ChangePasswordRequest,
 ): Promise<void> {
-  await axiosInstance.patch("/auth/me/password", data);
+  const response = await axiosInstance.patch<LoginResponse>(
+    "/auth/me/password",
+    data,
+  );
+  if (response.data?.token) {
+    setAuthCookies(response.data.token);
+  }
 }
 
 export async function signup(

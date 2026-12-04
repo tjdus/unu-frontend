@@ -42,7 +42,7 @@ const previewPosts: BlogPost[] = postTopics.map(({ slug, title, subtitle, catego
   category,
   description: `${subtitle}을 주제로 작성한 샘플 글입니다.\n\n## 처음에 확인한 것\n\n어떤 부분에서 문제가 생기는지 관찰하고, 확인해야 할 항목을 정리했습니다.\n\n- 가장 자주 쓰이는 동작부터 확인하기\n- 작은 화면과 키보드 조작도 함께 확인하기\n\n> 작은 변경을 먼저 검증하면 다음 결정을 내리기 쉬워집니다.`,
   thumbnailUrl: "",
-  createdBy: { id: "preview-author", name: "CNU 샘플", username: "preview", studentId: "" },
+  createdBy: { id: "preview-author", name: "CNU 샘플" },
   createdAt: `2026-07-${22 - index}T09:00:00+09:00`,
 }));
 

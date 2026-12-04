@@ -4,8 +4,6 @@ import { UserRoleResponse } from "./role";
 export interface AuditorDto {
   id: string;
   name: string;
-  username: string;
-  studentId: string;
   githubId?: string | null;
 }
 

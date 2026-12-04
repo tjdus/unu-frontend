@@ -59,7 +59,7 @@ export interface ApplicationLookupResponse {
   id: string;
   name: string;
   email: string;
-  status: string;
+  // 진행 상태는 비밀번호 확인 뒤 상세 화면에서만 받는다.
   createdAt: string;
 }
 
