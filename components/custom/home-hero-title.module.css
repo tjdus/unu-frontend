@@ -4,10 +4,6 @@
 }
 
 .sizer {
-  display: block;
-  /* 1.7em of the original artwork, widened by the extra letter spacing (2 × 14). */
-  width: 1.77em;
-  aspect-ratio: 674.49 / 393.3;
   visibility: hidden;
 }
 
