@@ -203,6 +203,37 @@
   margin-top: 20px;
 }
 
+/* Seasonal tree (HomeHeroTree): fills the free space right of the aside on wide
+ * screens; hidden where that space is too narrow, so it never covers text. */
+.heroTreeSlot {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .heroTreeSlot {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    align-self: stretch;
+    align-items: flex-end;
+    justify-content: center;
+    container-type: inline-size;
+    pointer-events: none;
+  }
+
+  .heroTree {
+    width: 100%;
+    max-width: 400px;
+    height: min(48svh, 480px);
+  }
+}
+
+@container (max-width: 160px) {
+  .heroTree {
+    display: none;
+  }
+}
+
 .applyLink {
   display: inline-flex;
   height: 40px;

@@ -15,6 +15,9 @@ import { HomeAbout } from "@/components/custom/home-about";
 import { HomeRulerHover } from "@/components/custom/home-ruler-hover";
 import { HomeAccountLink } from "@/components/custom/home-account-link";
 import { HomeHeroTitle } from "@/components/custom/home-hero-title";
+import { HomeHeroSnow } from "@/components/custom/home-hero-snow";
+import { HomeHeroTree } from "@/components/custom/home-hero-tree";
+import { isChristmasDecorActive } from "@/lib/constants/seasonal-decor";
 import { HomeHeroSubtitle } from "@/components/custom/home-hero-subtitle";
 import { HomeEthos } from "@/components/custom/home-ethos";
 import { HomeDrawFrame } from "@/components/custom/home-draw-frame";
@@ -170,6 +173,9 @@ function RecruitmentCTASkeleton() {
 }
 
 export default function Home() {
+  // 시즌 장식 on/off: lib/constants/seasonal-decor.ts
+  const christmas = isChristmasDecorActive();
+
   return (
     <div
       id="home-top"
@@ -180,6 +186,7 @@ export default function Home() {
 
       <section data-home-hero className={styles.hero}>
         <HomeHeroScene />
+        {christmas && <HomeHeroSnow className="z-[1] text-[var(--deep-on)]" />}
 
         <div className={styles.heroInner}>
           <HomeAccountLink className={styles.heroLogin} />
@@ -207,13 +214,13 @@ export default function Home() {
 
           <div className={styles.heroBottom}>
             <div className={styles.heroTitle}>
-              <h1>
+              <h1 data-hero-hat={christmas ? "" : undefined}>
                 <span
                   data-hero-anchor
                   aria-hidden="true"
                   className="pointer-events-none absolute -left-10 top-1/2 text-sm sm:-left-14 sm:text-2xl"
                 />
-                <HomeHeroTitle text="CNU" />
+                <HomeHeroTitle text="CNU" santaHat={christmas ? 0 : undefined} />
               </h1>
             </div>
             <div className={styles.heroAside}>
@@ -231,6 +238,11 @@ export default function Home() {
                 text="Web Development & Software System Community at Sogang University"
               />
             </div>
+            {christmas && (
+              <div aria-hidden="true" className={styles.heroTreeSlot}>
+                <HomeHeroTree className={styles.heroTree} />
+              </div>
+            )}
           </div>
         </div>
       </section>

@@ -1072,7 +1072,12 @@ export function HomeHeroScene() {
       const heroRect = heroEl.getBoundingClientRect();
       const px = anchorRect.left - heroRect.left;
       const py = anchorRect.top - heroRect.top + anchorRect.height / 2;
-      const titleTop = anchorEl.closest("h1")?.getBoundingClientRect().top ?? anchorRect.top;
+      const titleEl = anchorEl.closest("h1");
+      // A seasonal hat on the wordmark (data-hero-hat) adds height the cube should rest above.
+      const hatLift = titleEl?.hasAttribute("data-hero-hat")
+        ? parseFloat(getComputedStyle(titleEl).fontSize) * 0.32
+        : 0;
+      const titleTop = (titleEl?.getBoundingClientRect().top ?? anchorRect.top) - hatLift;
       setAnchorNDC({
         x: (px / heroRect.width) * 2 - 1,
         y: -((py / heroRect.height) * 2 - 1),

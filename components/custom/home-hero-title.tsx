@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useHomeEntranceDone } from "./use-home-entrance-done";
 import styles from "./home-hero-title.module.css";
+import { drawSantaHat } from "./santa-hat";
 
 // Lusion "about" wordmark (AboutWhoLogo shader), rebuilt on a 2D canvas. The word is
 // drawn once offscreen, then copied back one pixel column at a time so every column
@@ -11,13 +12,10 @@ import styles from "./home-hero-title.module.css";
 //   offset      = (1 - ratio) * (height + min(height * 1.1, 100px))   (pushed below)
 // x runs 0→1 across the word and y 0→1 from the glyph bottom to its top, so a column's
 // top trails its bottom and the letters squash and stretch as they rise. `show` goes
-// 0→1 in one second; leaving the top of the page plays the same wave back over a
-// second (Lusion's hideRatio).
+// 0→1 in one second. The wordmark then stays put on scroll, like the rest of the hero.
 const SHOW_SECONDS = 1;
-const HIDE_SECONDS = 1;
-const HIDE_SCROLL = 0.05; // viewport heights scrolled before the wordmark hides
 const PAD = 0.35; // extra room above/below the line box for glyph overflow (× height)
-
+const HAT_PAD = 0.6; // more room above when a santa hat sits on a letter
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 // cubicBezier(0, 1.3, 1.1, 1, t) exactly as the shader evaluates it
 function easeOutBack(t: number) {
@@ -27,7 +25,14 @@ function easeOutBack(t: number) {
   return a * t * t * t + b * t * t + c * t;
 }
 
-export function HomeHeroTitle({ text }: { text: string }) {
+export function HomeHeroTitle({
+  text,
+  santaHat,
+}: {
+  text: string;
+  /** Index of the letter that wears a santa hat (seasonal); omit for none. */
+  santaHat?: number;
+}) {
   const rootRef = useRef<HTMLSpanElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const entranceDone = useHomeEntranceDone();
@@ -47,9 +52,9 @@ export function HomeHeroTitle({ text }: { text: string }) {
     let height = 0;
     let pad = 0;
     let below = 0; // room under the box for the rise (css px)
+    let drop = 0; // how far a column starts below its place before rising (css px)
     let dpr = 1;
     let show = reduced ? 1 : 0;
-    let hide = 0;
     let last = 0;
     let frame = 0;
     let visible = true;
@@ -60,8 +65,10 @@ export function HomeHeroTitle({ text }: { text: string }) {
       const style = getComputedStyle(root);
       width = root.offsetWidth;
       height = root.offsetHeight;
-      pad = Math.ceil(height * PAD);
-      below = Math.ceil(height + Math.min(height * 1.1, 100));
+      pad = Math.ceil(height * (santaHat === undefined ? PAD : HAT_PAD));
+      // A hat reaches `pad` above the letters, so start that much lower before rising.
+      drop = height + Math.min(height * 1.1, 100) + (santaHat === undefined ? 0 : pad);
+      below = Math.ceil(drop);
       dpr = Math.min(2, window.devicePixelRatio || 1);
 
       const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
@@ -80,6 +87,19 @@ export function HomeHeroTitle({ text }: { text: string }) {
       // Same baseline as the inline box: half-leading above the font's content area.
       const baseline = (lineHeight - (ascent + descent)) / 2 + ascent;
       sctx.fillText(text, 0, pad + baseline);
+      if (santaHat !== undefined && text[santaHat]) {
+        const glyph = sctx.measureText(text[santaHat]);
+        const left = sctx.measureText(text.slice(0, santaHat)).width;
+        const glyphW = glyph.actualBoundingBoxRight + glyph.actualBoundingBoxLeft;
+        const glyphTop = pad + baseline - glyph.actualBoundingBoxAscent;
+        const glyphH = glyph.actualBoundingBoxAscent + glyph.actualBoundingBoxDescent;
+        drawSantaHat(sctx, {
+          cx: left - glyph.actualBoundingBoxLeft + glyphW / 2,
+          cy: glyphTop + glyphH / 2,
+          rx: glyphW / 2,
+          ry: glyphH / 2,
+        });
+      }
 
       canvas.width = Math.ceil(width * dpr);
       canvas.height = Math.ceil((pad + height + below) * dpr);
@@ -89,9 +109,8 @@ export function HomeHeroTitle({ text }: { text: string }) {
     };
 
     const render = () => {
-      // Lusion: on mobile layouts showRatio *= 1 - hideRatio — the same wave in reverse.
-      const ratio = show * (1 - hide);
-      const offset = height + Math.min(height * 1.1, 100);
+      const ratio = show;
+      const offset = drop;
       const sourceH = height + pad * 2;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -114,11 +133,9 @@ export function HomeHeroTitle({ text }: { text: string }) {
       frame = 0;
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
       last = now;
-      const hideTarget = !reduced && window.scrollY > window.innerHeight * HIDE_SCROLL ? 1 : 0;
       show = Math.min(1, show + dt / SHOW_SECONDS);
-      hide = hideTarget ? Math.min(1, hide + dt / HIDE_SECONDS) : Math.max(0, hide - dt / HIDE_SECONDS);
       render();
-      const settled = show >= 1 && hide === hideTarget;
+      const settled = show >= 1;
       if (!settled && visible) frame = requestAnimationFrame(tick);
       else last = 0;
     };
@@ -144,7 +161,6 @@ export function HomeHeroTitle({ text }: { text: string }) {
       root.dataset.ready = "";
       resize.observe(root);
       observer.observe(root);
-      if (!reduced) window.addEventListener("scroll", request, { passive: true });
       request();
     });
 
@@ -153,9 +169,8 @@ export function HomeHeroTitle({ text }: { text: string }) {
       cancelAnimationFrame(frame);
       resize.disconnect();
       observer.disconnect();
-      window.removeEventListener("scroll", request);
     };
-  }, [entranceDone, text]);
+  }, [entranceDone, text, santaHat]);
 
   return (
     <span ref={rootRef} className={styles.title}>
