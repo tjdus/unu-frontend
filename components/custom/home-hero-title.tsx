@@ -5,8 +5,9 @@ import { useHomeEntranceDone } from "./use-home-entrance-done";
 import styles from "./home-hero-title.module.css";
 import { drawSantaHat } from "./santa-hat";
 
-// Lusion "about" wordmark (AboutWhoLogo shader), rebuilt on a 2D canvas. The word is
-// drawn once offscreen, then copied back one pixel column at a time so every column
+// Lusion "about" wordmark (AboutWhoLogo shader), rebuilt on a 2D canvas. The hand-lettered
+// CNU artwork (Figma "27-winter" › CNU: letters over a mint extrusion) is drawn once
+// offscreen, then copied back one pixel column at a time so every column
 // can follow the shader's per-vertex maths — smooth curves, no stepped slices:
 //   ratio(x, y) = easeOutBack(clamp(show * 2.2 - x - 0.2 * y))
 //   offset      = (1 - ratio) * (height + min(height * 1.1, 100px))   (pushed below)
@@ -16,6 +17,43 @@ import { drawSantaHat } from "./santa-hat";
 const SHOW_SECONDS = 1;
 const PAD = 0.35; // extra room above/below the line box for glyph overflow (× height)
 const HAT_PAD = 0.6; // more room above when a santa hat sits on a letter
+// Artwork in the Figma frame's coordinates (union box 646.49 × 393.3), one file per letter
+// and layer so the letters can be spaced a little wider than drawn (LETTER_GAP each).
+const LETTER_GAP = 14;
+const SHADOW = { x: 0, y: 2.31, w: 638.573, h: 390.987 };
+const INK = { x: 22.61, y: 0, w: 623.883, h: 377.108 };
+const LETTERS = ["c", "n", "u"] as const;
+const WORDMARK = {
+  width: 646.49 + LETTER_GAP * (LETTERS.length - 1),
+  height: 393.3,
+  // Shadows first, then the letters over them (as layered in Figma).
+  layers: [
+    ...LETTERS.map((l, i) => ({ src: `/hero/cnu-${l}-shadow.svg`, ...SHADOW, shift: i * LETTER_GAP })),
+    ...LETTERS.map((l, i) => ({ src: `/hero/cnu-${l}-letters.svg`, ...INK, shift: i * LETTER_GAP })),
+  ],
+  // Ink box of the "C", which wears the seasonal hat.
+  c: { x: 23.4, y: 0.2, w: 168.1, h: 376.4 },
+};
+
+let artwork: Promise<HTMLImageElement[]> | null = null;
+function loadArtwork() {
+  artwork ??= Promise.all(
+    WORDMARK.layers.map(
+      (layer) =>
+        new Promise<HTMLImageElement>((resolve, reject) => {
+          const image = new Image();
+          image.onload = () => resolve(image);
+          image.onerror = reject;
+          image.src = layer.src;
+        }),
+    ),
+  ).catch((error) => {
+    artwork = null;
+    throw error;
+  });
+  return artwork;
+}
+
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 // cubicBezier(0, 1.3, 1.1, 1, t) exactly as the shader evaluates it
 function easeOutBack(t: number) {
@@ -30,8 +68,8 @@ export function HomeHeroTitle({
   santaHat,
 }: {
   text: string;
-  /** Index of the letter that wears a santa hat (seasonal); omit for none. */
-  santaHat?: number;
+  /** Seasonal: put a santa hat on the "C". */
+  santaHat?: boolean;
 }) {
   const rootRef = useRef<HTMLSpanElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -59,45 +97,39 @@ export function HomeHeroTitle({
     let frame = 0;
     let visible = true;
     let disposed = false;
+    let images: HTMLImageElement[] = [];
 
-    // Draw the word once, matching the DOM text (font, colour, baseline).
+    // Draw the artwork once at the box's size.
     const layout = () => {
-      const style = getComputedStyle(root);
       width = root.offsetWidth;
       height = root.offsetHeight;
-      pad = Math.ceil(height * (santaHat === undefined ? PAD : HAT_PAD));
+      pad = Math.ceil(height * (santaHat ? HAT_PAD : PAD));
       // A hat reaches `pad` above the letters, so start that much lower before rising.
-      drop = height + Math.min(height * 1.1, 100) + (santaHat === undefined ? 0 : pad);
+      drop = height + Math.min(height * 1.1, 100) + (santaHat ? pad : 0);
       below = Math.ceil(drop);
       dpr = Math.min(2, window.devicePixelRatio || 1);
 
-      const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const sourceH = height + pad * 2;
+      const scale = width / WORDMARK.width;
       source.width = Math.ceil(width * dpr);
       source.height = Math.ceil(sourceH * dpr);
       sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       sctx.clearRect(0, 0, width, sourceH);
-      sctx.font = font;
-      sctx.fillStyle = style.color;
-      sctx.textBaseline = "alphabetic";
-      const metrics = sctx.measureText(text);
-      const ascent = metrics.fontBoundingBoxAscent;
-      const descent = metrics.fontBoundingBoxDescent;
-      const lineHeight = Number.parseFloat(style.lineHeight) || height;
-      // Same baseline as the inline box: half-leading above the font's content area.
-      const baseline = (lineHeight - (ascent + descent)) / 2 + ascent;
-      sctx.fillText(text, 0, pad + baseline);
-      if (santaHat !== undefined && text[santaHat]) {
-        const glyph = sctx.measureText(text[santaHat]);
-        const left = sctx.measureText(text.slice(0, santaHat)).width;
-        const glyphW = glyph.actualBoundingBoxRight + glyph.actualBoundingBoxLeft;
-        const glyphTop = pad + baseline - glyph.actualBoundingBoxAscent;
-        const glyphH = glyph.actualBoundingBoxAscent + glyph.actualBoundingBoxDescent;
+      WORDMARK.layers.forEach((layer, i) => {
+        const image = images[i];
+        if (image) {
+          sctx.drawImage(image, (layer.x + layer.shift) * scale, pad + layer.y * scale, layer.w * scale, layer.h * scale);
+        }
+      });
+      if (santaHat) {
+        // The C is tall and narrow: fit the hat to the round of its top, not the whole glyph.
+        const rx = (WORDMARK.c.w / 2) * scale;
+        const ry = rx * 1.15;
         drawSantaHat(sctx, {
-          cx: left - glyph.actualBoundingBoxLeft + glyphW / 2,
-          cy: glyphTop + glyphH / 2,
-          rx: glyphW / 2,
-          ry: glyphH / 2,
+          cx: (WORDMARK.c.x + WORDMARK.c.w / 2) * scale,
+          cy: pad + WORDMARK.c.y * scale + ry,
+          rx,
+          ry,
         });
       }
 
@@ -153,16 +185,16 @@ export function HomeHeroTitle({
       if (visible) request();
     });
 
-    // Wait for the web font so the canvas glyphs match the page.
-    document.fonts.ready.then(() => {
+    loadArtwork().then((loaded) => {
       if (disposed) return;
+      images = loaded;
       layout();
       render();
       root.dataset.ready = "";
       resize.observe(root);
       observer.observe(root);
       request();
-    });
+    }, () => undefined);
 
     return () => {
       disposed = true;
@@ -175,10 +207,8 @@ export function HomeHeroTitle({
   return (
     <span ref={rootRef} className={styles.title}>
       <span className="sr-only">{text}</span>
-      {/* Invisible copy keeps the h1's size; the canvas draws the word over it. */}
-      <span aria-hidden="true" className={styles.sizer}>
-        {text}
-      </span>
+      {/* Keeps the h1's size (the artwork's aspect ratio); the canvas draws over it. */}
+      <span aria-hidden="true" className={styles.sizer} />
       <canvas ref={canvasRef} aria-hidden="true" className={styles.canvas} />
     </span>
   );

@@ -336,6 +336,12 @@
   .heroAside {
     margin: 0 0 1.2em;
   }
+
+  /* Let the wordmark (and the seasonal tree beside it) sit closer to the bottom edge. */
+  .heroTitle,
+  .heroTreeSlot {
+    margin-bottom: -22px;
+  }
 }
 
 /* ── Recruit ───────────────────────────────────────────────────────── */

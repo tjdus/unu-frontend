@@ -220,7 +220,7 @@ export default function Home() {
                   aria-hidden="true"
                   className="pointer-events-none absolute -left-10 top-1/2 text-sm sm:-left-14 sm:text-2xl"
                 />
-                <HomeHeroTitle text="CNU" santaHat={christmas ? 0 : undefined} />
+                <HomeHeroTitle text="CNU" santaHat={christmas} />
               </h1>
             </div>
             <div className={styles.heroAside}>
